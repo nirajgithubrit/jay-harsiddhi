@@ -12,6 +12,7 @@ const categoryRoute = require("./routes/category");
 const colorRoute = require("./routes/color");
 const materialRoute = require("./routes/material");
 const customerRoute = require("./routes/customer");
+const purchaseRoute = require("./routes/purchase");
 
 const {
   verifyToken,
@@ -83,6 +84,7 @@ app.use("/category", verifyToken, isAdmin, categoryRoute);
 app.use("/color", verifyToken, isAdmin, colorRoute);
 app.use("/material", verifyToken, isAdmin, materialRoute);
 app.use("/customer", verifyToken, isSalesPerson, customerRoute);
+app.use("/purchase", verifyToken, isSalesPerson, purchaseRoute);
 
 // DB connect
 async function connectDb() {

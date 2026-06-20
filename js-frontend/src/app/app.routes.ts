@@ -15,6 +15,10 @@ import { AddBrandComponent } from './components/admin/add-brand/add-brand.compon
 import { AddCategoryComponent } from './components/admin/add-category/add-category.component';
 import { AddColorComponent } from './components/admin/add-color/add-color.component';
 
+import { PurchaseDashboardComponent } from './components/purchase/purchase-dashboard/purchase-dashboard.component';
+import { AddPurchaseBillComponent } from './components/purchase/add-purchase-bill/add-purchase-bill.component';
+import { AddPurchaseCreditComponent } from './components/purchase/add-purchase-credit/add-purchase-credit.component';
+
 import { authGuard } from './core/auth-guard.guard';
 
 export const routes: Routes = [
@@ -54,6 +58,13 @@ export const routes: Routes = [
           { path: 'invoice/:id', component: ViewInvoiceComponent }
         ]
       },
+
+      // 📦 Purchase (flat routes for reliable refresh)
+      { path: 'purchase', component: PurchaseDashboardComponent, pathMatch: 'full' },
+      { path: 'purchase/add-bill', component: AddPurchaseBillComponent },
+      { path: 'purchase/edit-bill/:id', component: AddPurchaseBillComponent },
+      { path: 'purchase/add-credit', component: AddPurchaseCreditComponent },
+      { path: 'purchase/edit-credit/:id', component: AddPurchaseCreditComponent },
 
       // 🛠 Admin (grouped)
       {

@@ -37,6 +37,8 @@ export class AddMaterialComponent implements OnInit {
   ) {
     this.materialForm = this.fb.group({
       name: ['', Validators.required],
+      productCode: [''],
+      companyRate: [0],
       categoryId: ['Profile', Validators.required],
       brandId: ['', Validators.required],
       finishId: ['', Validators.required],
@@ -58,6 +60,8 @@ export class AddMaterialComponent implements OnInit {
       const material = await this.getMaterial(this.materialId);
 
       this.materialForm.get('name')?.patchValue(material?.name);
+      this.materialForm.get('productCode')?.patchValue(material?.productCode);
+      this.materialForm.get('companyRate')?.patchValue(material?.companyRate ?? 0);
       this.materialForm.get('categoryId')?.patchValue(material?.categoryId);
       this.materialForm.get('brandId')?.patchValue(material?.brandId);
       this.materialForm.get('finishId')?.patchValue(material?.finishId);

@@ -15,15 +15,32 @@ export class AppComponent implements OnInit {
   constructor(private authService: AuthService, private router: Router) { }
 
   ngOnInit(): void {
-    const getToken = localStorage.getItem('accessToken')
+    const getToken = localStorage.getItem('accessToken');
+    const url = this.router.url;
+
+    if (!getToken) {
+      if (!url.startsWith('/login') && !url.startsWith('/register')) {
+        this.router.navigate(['/login']);
+      }
+      return;
+    }
+
     if (this.authService.isAdmin()) {
-      this.router.navigate(['/admin']);
-    } else if (this.authService.isSalesPerson()) {
-      this.router.navigate(['/']);
-    } else if (getToken) {
-      this.router.navigate(['/account-pending'])
-    } else {
-      this.router.navigate(['/login'])
+      if (url === '/' || url === '/login' || url === '/register') {
+        this.router.navigate(['/admin']);
+      }
+      return;
+    }
+
+    if (this.authService.isSalesPerson()) {
+      if (url === '/login' || url === '/register') {
+        this.router.navigate(['/']);
+      }
+      return;
+    }
+
+    if (url === '/login' || url === '/register' || url === '/') {
+      this.router.navigate(['/account-pending']);
     }
   }
 }

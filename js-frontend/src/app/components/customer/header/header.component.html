@@ -14,7 +14,7 @@
       src="assets/images/home_icon.png"
       alt="Home"
       class="w-7 h-7 md:w-8 md:h-8 cursor-pointer hover:scale-105 transition"
-      routerLink="/"
+      [routerLink]="homeLink"
     />
 
     <!-- Right -->
@@ -53,11 +53,29 @@
       <div
         *ngIf="menuOpen"
         class="absolute right-0 top-12
-               w-44
+               w-48
                bg-white shadow-xl rounded-lg
                border border-blue-100
                overflow-hidden"
       >
+        <button
+          *ngIf="!isPurchasePortal"
+          class="w-full px-4 py-2 text-left text-sm
+                 text-blue-800 hover:bg-blue-50 transition"
+          routerLink="/purchase"
+          (click)="closeMenu()"
+        >
+          Purchase Dashboard
+        </button>
+        <button
+          *ngIf="isPurchasePortal"
+          class="w-full px-4 py-2 text-left text-sm
+                 text-blue-800 hover:bg-blue-50 transition"
+          routerLink="/"
+          (click)="closeMenu()"
+        >
+          Customer Portal
+        </button>
         <button
           class="w-full px-4 py-2 text-left text-sm
                  text-blue-800 hover:bg-blue-50 transition"

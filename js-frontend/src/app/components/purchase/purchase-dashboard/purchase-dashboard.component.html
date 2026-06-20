@@ -1,0 +1,148 @@
+<div
+  class="min-h-screen bg-gradient-to-br from-yellow-50 via-blue-50 to-pink-100 flex flex-col h-100vh"
+>
+  <app-header></app-header>
+
+  <main
+    class="container mx-auto flex-1 max-h-screen px-5 pt-8 pb-20 overflow-auto hide-scrollbar"
+  >
+    <div
+      class="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-6 gap-3"
+    >
+      <h2 class="text-2xl sm:text-3xl font-bold text-blue-800">
+        Purchase Statement
+      </h2>
+
+      <div class="flex flex-wrap gap-2">
+        <button
+          class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg shadow-md transition"
+          (click)="goToAddBill()"
+        >
+          + Add Bill
+        </button>
+        <button
+          class="bg-green-600 hover:bg-green-700 text-white font-semibold px-4 py-2 rounded-lg shadow-md transition"
+          (click)="goToAddCredit()"
+        >
+          + Add Credit
+        </button>
+        <button
+          class="bg-gray-600 hover:bg-gray-700 text-white font-semibold px-4 py-2 rounded-lg shadow-md transition flex items-center gap-1"
+          (click)="downloadPdf()"
+          title="Download PDF"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+          </svg>
+          PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex flex-col sm:flex-row gap-3 mb-6">
+      <div class="w-full sm:w-48">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Company</label>
+        <select
+          class="w-full px-4 py-2 rounded-lg border border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          [(ngModel)]="selectedBrandId"
+          (change)="onFilterChange()"
+        >
+          <option value="">All Companies</option>
+          <option *ngFor="let brand of brands" [value]="brand._id">
+            {{ brand.name }}
+          </option>
+        </select>
+      </div>
+
+      <div class="w-full sm:w-40">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Financial Year</label>
+        <select
+          class="w-full px-4 py-2 rounded-lg border border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          [(ngModel)]="selectedFinancialYear"
+          (change)="onFilterChange()"
+        >
+          <option *ngFor="let fy of financialYears" [value]="fy">
+            FY {{ fy }}
+          </option>
+        </select>
+      </div>
+
+      <div class="w-full sm:w-64">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Search bill reference</label>
+        <input
+          type="text"
+          placeholder="Search bill reference..."
+          class="w-full px-4 py-2 rounded-lg border border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          [value]="referenceSearch"
+          (input)="onReferenceSearch($event)"
+        />
+      </div>
+    </div>
+
+    <!-- Ledger Table -->
+    <div
+      class="overflow-auto hide-scrollbar shadow-2xl rounded-xl"
+      style="max-height: calc(100vh - 320px)"
+    >
+      <table class="min-w-full divide-y divide-blue-200 bg-white/80 rounded-xl">
+        <thead>
+          <tr>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Date</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Doc.No.</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Account Name</th>
+            <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Dr. Amount</th>
+            <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Cr. Amount</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-blue-100">
+          <tr *ngIf="statement.rows.length === 0">
+            <td colspan="6" class="px-4 py-8 text-center text-gray-500">
+              No records found for selected filters.
+            </td>
+          </tr>
+          <tr *ngFor="let row of statement.rows" class="hover:bg-blue-50 transition">
+            <td class="px-4 py-3 text-sm text-gray-700">{{ formatDate(row.date) }}</td>
+            <td class="px-4 py-3 text-sm text-gray-700">{{ row.docNo }}</td>
+            <td class="px-4 py-3 text-sm text-gray-700">{{ row.accountName }}</td>
+            <td class="px-4 py-3 text-sm text-right text-gray-700">{{ formatAmount(row.debitAmount) }}</td>
+            <td class="px-4 py-3 text-sm text-right text-gray-700">{{ formatAmount(row.creditAmount) }}</td>
+            <td class="px-4 py-3 text-sm text-center">
+              <button
+                *ngIf="row.type === 'debit' && row.billId"
+                type="button"
+                class="text-blue-600 hover:text-blue-800 font-semibold text-sm"
+                (click)="editBill(row.billId!)"
+              >
+                Edit
+              </button>
+              <button
+                *ngIf="row.type === 'credit' && row.creditId"
+                type="button"
+                class="text-green-600 hover:text-green-800 font-semibold text-sm"
+                (click)="editCredit(row.creditId!)"
+              >
+                Edit
+              </button>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot *ngIf="statement.rows.length > 0">
+          <tr class="bg-blue-50 font-semibold">
+            <td colspan="3" class="px-4 py-3 text-sm text-blue-900">*** TOTAL ***</td>
+            <td class="px-4 py-3 text-sm text-right text-blue-900">{{ formatAmount(statement.totalDebit) }}</td>
+            <td class="px-4 py-3 text-sm text-right text-blue-900">{{ formatAmount(statement.totalCredit) }}</td>
+            <td></td>
+          </tr>
+          <tr class="bg-blue-100 font-bold">
+            <td colspan="3" class="px-4 py-3 text-sm text-blue-900">Closing Balance</td>
+            <td colspan="3" class="px-4 py-3 text-sm text-right text-blue-900">
+              {{ formatAmount(statement.closingBalance) }}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </main>
+</div>
