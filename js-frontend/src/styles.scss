@@ -23,28 +23,55 @@ body {
   max-width: 100%;
 }
 
-/* iOS Safari: date inputs have a large intrinsic width and overflow their container */
-input[type='date'],
-input[type='datetime-local'] {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-input[type='date']::-webkit-date-and-time-value,
-input[type='datetime-local']::-webkit-date-and-time-value {
-  text-align: left;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-}
-
+/* iOS Safari: date inputs need explicit full-width styling to match other fields */
 .purchase-page {
   overflow-x: hidden;
   width: 100%;
   max-width: 100%;
+
+  .date-input-wrap {
+    width: 100%;
+    display: block;
+  }
+
+  .purchase-date-input {
+    display: block;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
+    background-color: #fff;
+    color: #374151;
+    line-height: 1.5;
+  }
+
+  .purchase-date-input::-webkit-date-and-time-value {
+    display: block;
+    width: 100%;
+    min-width: 100%;
+    text-align: left;
+    margin: 0;
+    padding: 0;
+    color: #374151;
+  }
+
+  .purchase-date-input::-webkit-datetime-edit {
+    display: inline-flex;
+    width: 100%;
+    padding: 0;
+  }
+
+  .purchase-date-input::-webkit-datetime-edit-fields-wrapper {
+    width: 100%;
+    flex: 1;
+  }
+
+  .purchase-date-input::-webkit-calendar-picker-indicator {
+    margin-left: auto;
+    opacity: 0.6;
+  }
 
   main {
     overflow-x: hidden;
