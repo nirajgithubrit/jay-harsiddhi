@@ -3,6 +3,7 @@ const PurchaseCredit = require("../db/purchase-credit");
 const PurchaseSequence = require("../db/purchase-sequence");
 const Material = require("../db/material");
 const Brand = require("../db/brand");
+const Category = require("../db/category");
 const {
   getFinancialYear,
   getInvoicePrefix,
@@ -40,7 +41,12 @@ async function getBrands() {
 }
 
 async function getMaterials() {
-  const materials = await Material.find().sort({ name: 1 });
+  const profileCategory = await Category.findOne({ name: "Profile" });
+  if (!profileCategory) {
+    return [];
+  }
+
+  const materials = await Material.find({ categoryId: profileCategory._id }).sort({ name: 1 });
   return materials.map((m) => ({
     _id: m._id,
     name: m.name,
