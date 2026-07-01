@@ -33,9 +33,15 @@ function getFinancialYearOptions(count = 6) {
   return options;
 }
 
+function getPreviousFinancialYear(financialYear) {
+  const [startYear] = financialYear.split("-").map(Number);
+  return `${startYear - 1}-${String(startYear).slice(-2)}`;
+}
+
 module.exports = {
   getFinancialYear,
   getInvoicePrefix,
   getFyDateRange,
   getFinancialYearOptions,
+  getPreviousFinancialYear,
 };

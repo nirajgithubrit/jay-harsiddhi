@@ -6,7 +6,8 @@ import { environment } from '../../environments/environment';
 export interface LedgerRow {
   billId?: string;
   creditId?: string;
-  date: string;
+  date?: string;
+  dateLabel?: string;
   docNo: string;
   accountName: string;
   debitAmount: number | null;
@@ -20,6 +21,7 @@ export interface PurchaseStatement {
   totalCredit: number;
   closingBalance: number;
   financialYear: string | null;
+  priorFinancialYear?: string | null;
 }
 
 @Injectable({
@@ -32,8 +34,12 @@ export class PurchaseService {
     return this.http.get<any[]>(`${environment.apiUrl}/purchase/brands`);
   }
 
-  getMaterials(): Observable<any[]> {
-    return this.http.get<any[]>(`${environment.apiUrl}/purchase/materials`);
+  getMaterials(brandId?: string): Observable<any[]> {
+    let params = new HttpParams();
+    if (brandId) {
+      params = params.set('brandId', brandId);
+    }
+    return this.http.get<any[]>(`${environment.apiUrl}/purchase/materials`, { params });
   }
 
   getNextInvoiceNumber(date: string): Observable<{ invoiceNumber: string; financialYear: string }> {
@@ -147,8 +153,9 @@ export class PurchaseService {
     ];
 
     for (const row of statement.rows) {
+      const dateText = row.dateLabel || this.formatDateDDMMYYYY(row.date!);
       tableBody.push([
-        { text: this.formatDateDDMMYYYY(row.date), noWrap: true },
+        { text: dateText, noWrap: true },
         { text: row.docNo, noWrap: true },
         { text: row.accountName, noWrap: true },
         { text: row.debitAmount != null ? this.formatAmount(row.debitAmount) : '', alignment: 'right', noWrap: true },

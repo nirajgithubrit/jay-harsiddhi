@@ -12,6 +12,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HeaderComponent } from '../../customer/header/header.component';
 import { PurchaseService } from '../../../services/purchase.service';
 
+const PROFILE_CATEGORY = 'Profile';
+const GLASS_CATEGORY = 'Glass';
+
 @Component({
   selector: 'app-add-purchase-bill',
   standalone: true,
@@ -24,6 +27,7 @@ export class AddPurchaseBillComponent implements OnInit {
   itemModalForm: FormGroup;
   brands: any[] = [];
   materials: any[] = [];
+  purchaseCategories: { id: string; name: string }[] = [];
   isEditMode = false;
   billId?: string;
 
@@ -51,6 +55,8 @@ export class AddPurchaseBillComponent implements OnInit {
     });
 
     this.itemModalForm = this.fb.group({
+      categoryId: ['', Validators.required],
+      categoryName: [''],
       materialId: ['', Validators.required],
       productName: [''],
       qty: [null, [Validators.required, Validators.min(0.01)]],
@@ -65,11 +71,12 @@ export class AddPurchaseBillComponent implements OnInit {
     this.isEditMode = !!this.billId;
 
     this.loadBrands();
-    this.loadMaterials();
 
     this.billForm.get('gstAmount')?.valueChanges.subscribe(() => this.recalcGrandTotal());
     this.billForm.get('roundOff')?.valueChanges.subscribe(() => this.recalcGrandTotal());
+    this.billForm.get('brandId')?.valueChanges.subscribe(() => this.onBillCompanyChange());
 
+    this.itemModalForm.get('categoryId')?.valueChanges.subscribe(() => this.onModalCategoryChange());
     this.itemModalForm.get('materialId')?.valueChanges.subscribe(() => this.onModalMaterialChange());
     this.itemModalForm.get('qty')?.valueChanges.subscribe(() => this.recalcModalAmount());
     this.itemModalForm.get('rate')?.valueChanges.subscribe(() => this.recalcModalAmount());
@@ -85,6 +92,22 @@ export class AddPurchaseBillComponent implements OnInit {
     return this.billForm.get('lineItems') as FormArray;
   }
 
+  get filteredModalMaterials(): any[] {
+    const categoryId = this.itemModalForm.get('categoryId')?.value;
+    if (!categoryId) return [];
+    return this.materials.filter((m) => this.sameId(m.categoryId, categoryId));
+  }
+
+  get modalQtyLabel(): string {
+    return this.isGlassCategory(this.itemModalForm.get('categoryName')?.value)
+      ? 'Sq.Ft.'
+      : 'Qty';
+  }
+
+  get isModalUnitReadonly(): boolean {
+    return true;
+  }
+
   todayString(): string {
     return new Date().toISOString().split('T')[0];
   }
@@ -93,27 +116,111 @@ export class AddPurchaseBillComponent implements OnInit {
     return new Date(date).toISOString().split('T')[0];
   }
 
+  isGlassCategory(categoryName?: string): boolean {
+    return categoryName === GLASS_CATEGORY;
+  }
+
+  isProfileCategory(categoryName?: string): boolean {
+    return categoryName === PROFILE_CATEGORY;
+  }
+
+  normalizeId(id: any): string {
+    if (id == null || id === '') return '';
+    return String(id);
+  }
+
+  sameId(a: any, b: any): boolean {
+    return this.normalizeId(a) === this.normalizeId(b);
+  }
+
   loadBrands(): void {
     this.purchaseService.getBrands().subscribe((res) => {
       this.brands = res;
       if (!this.isEditMode) {
         const blandox = res.find((b) => b.name?.toLowerCase() === 'blandox');
         if (blandox) {
-          this.billForm.get('brandId')?.setValue(blandox._id);
+          this.billForm.get('brandId')?.setValue(blandox._id, { emitEvent: true });
+        } else {
+          this.loadMaterials();
         }
       }
     });
   }
 
   loadMaterials(): void {
-    this.purchaseService.getMaterials().subscribe((res) => {
+    const brandId = this.billForm.get('brandId')?.value;
+    if (!brandId) {
+      this.materials = [];
+      this.purchaseCategories = [];
+      return;
+    }
+
+    this.purchaseService.getMaterials(brandId).subscribe((res) => {
       this.materials = res;
+      this.buildPurchaseCategories();
+      this.refreshModalProductSelection();
     });
+  }
+
+  loadMaterialsAsync(): Promise<void> {
+    const brandId = this.billForm.get('brandId')?.value;
+    if (!brandId) {
+      this.materials = [];
+      this.purchaseCategories = [];
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve) => {
+      this.purchaseService.getMaterials(brandId).subscribe((res) => {
+        this.materials = res;
+        this.buildPurchaseCategories();
+        this.refreshModalProductSelection();
+        resolve();
+      });
+    });
+  }
+
+  buildPurchaseCategories(): void {
+    const seen = new Map<string, string>();
+    for (const m of this.materials) {
+      const id = this.normalizeId(m.categoryId);
+      if (id && m.categoryName && !seen.has(id)) {
+        seen.set(id, m.categoryName);
+      }
+    }
+    const order = [PROFILE_CATEGORY, GLASS_CATEGORY];
+    this.purchaseCategories = Array.from(seen.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  }
+
+  onBillCompanyChange(): void {
+    this.loadMaterials();
+  }
+
+  refreshModalProductSelection(): void {
+    if (!this.showItemModal) return;
+
+    const materialId = this.itemModalForm.get('materialId')?.value;
+    const categoryId = this.itemModalForm.get('categoryId')?.value;
+    const stillValid = this.materials.some(
+      (m) => this.sameId(m._id, materialId) && this.sameId(m.categoryId, categoryId),
+    );
+
+    if (!stillValid) {
+      this.itemModalForm.patchValue({
+        materialId: '',
+        productName: '',
+        qty: null,
+        rate: null,
+        amount: 0,
+      }, { emitEvent: false });
+    }
   }
 
   loadBill(id: string): void {
     this.purchaseService.getBillById(id).subscribe({
-      next: (bill) => {
+      next: async (bill) => {
         const brandId = bill.brandId?._id || bill.brandId;
         this.billForm.patchValue({
           date: this.dateForInput(bill.date),
@@ -124,14 +231,19 @@ export class AddPurchaseBillComponent implements OnInit {
         });
         this.billForm.get('invoiceNumber')?.setValue(bill.invoiceNumber);
 
+        await this.loadMaterialsAsync();
+
         while (this.lineItems.length) {
           this.lineItems.removeAt(0);
         }
 
         for (const item of bill.lineItems || []) {
+          const materialId = item.materialId?._id || item.materialId || '';
           this.lineItems.push(this.buildLineItem({
-            materialId: item.materialId?._id || item.materialId || '',
+            materialId,
             productName: item.productName || '',
+            categoryId: item.categoryId?._id || item.categoryId || '',
+            categoryName: item.categoryName || this.inferCategoryName(materialId, item.unit),
             qty: item.qty ?? 0,
             rate: item.rate ?? 0,
             unit: item.unit || 'Pcs.',
@@ -146,6 +258,13 @@ export class AddPurchaseBillComponent implements OnInit {
         this.router.navigate(['/purchase']);
       },
     });
+  }
+
+  inferCategoryName(materialId: string, unit?: string): string {
+    const material = this.materials.find((m) => this.sameId(m._id, materialId));
+    if (material?.categoryName) return material.categoryName;
+    if (unit === 'Sq.Ft.') return GLASS_CATEGORY;
+    return PROFILE_CATEGORY;
   }
 
   refreshInvoiceNumber(): void {
@@ -165,6 +284,8 @@ export class AddPurchaseBillComponent implements OnInit {
   buildLineItem(data: {
     materialId: string;
     productName: string;
+    categoryId?: string;
+    categoryName?: string;
     qty: number;
     rate: number;
     unit: string;
@@ -173,6 +294,8 @@ export class AddPurchaseBillComponent implements OnInit {
     return this.fb.group({
       materialId: [data.materialId],
       productName: [data.productName],
+      categoryId: [data.categoryId || ''],
+      categoryName: [data.categoryName || ''],
       qty: [data.qty],
       rate: [data.rate],
       unit: [data.unit],
@@ -180,13 +303,37 @@ export class AddPurchaseBillComponent implements OnInit {
     });
   }
 
+  getDefaultCategory(): { id: string; name: string } | undefined {
+    return (
+      this.purchaseCategories.find((c) => c.name === PROFILE_CATEGORY) ||
+      this.purchaseCategories[0]
+    );
+  }
+
+  applyCategoryDefaults(categoryName: string): void {
+    const unit = this.isGlassCategory(categoryName) ? 'Sq.Ft.' : 'Pcs.';
+    this.itemModalForm.patchValue({ unit }, { emitEvent: false });
+  }
+
+  getDefaultRateForMaterial(material: any): number {
+    if (this.isGlassCategory(material.categoryName)) {
+      const companyRate = Number(material.companyRate) || 0;
+      if (companyRate > 0) return companyRate;
+      return Number(material.pattiPrice) || 0;
+    }
+    return Number(material.companyRate) || 0;
+  }
+
   resetItemForm(): void {
+    const defaultCategory = this.getDefaultCategory();
     this.itemModalForm.reset({
+      categoryId: this.normalizeId(defaultCategory?.id) || '',
+      categoryName: defaultCategory?.name || '',
       materialId: '',
       productName: '',
       qty: null,
       rate: null,
-      unit: 'Pcs.',
+      unit: defaultCategory && this.isGlassCategory(defaultCategory.name) ? 'Sq.Ft.' : 'Pcs.',
       amount: 0,
     });
   }
@@ -198,14 +345,25 @@ export class AddPurchaseBillComponent implements OnInit {
 
     if (edit && index !== undefined) {
       const item = this.lineItems.at(index).getRawValue();
+      let categoryId = item.categoryId;
+      let categoryName = item.categoryName;
+
+      if (!categoryId && item.materialId) {
+        const material = this.materials.find((m) => this.sameId(m._id, item.materialId));
+        categoryId = material?.categoryId || '';
+        categoryName = material?.categoryName || this.inferCategoryName(item.materialId, item.unit);
+      }
+
       this.itemModalForm.patchValue({
-        materialId: item.materialId,
+        categoryId: this.normalizeId(categoryId),
+        categoryName,
+        materialId: this.normalizeId(item.materialId),
         productName: item.productName,
         qty: item.qty,
         rate: item.rate,
         unit: item.unit || 'Pcs.',
         amount: item.amount,
-      });
+      }, { emitEvent: false });
     } else {
       this.resetItemForm();
     }
@@ -218,14 +376,31 @@ export class AddPurchaseBillComponent implements OnInit {
     this.resetItemForm();
   }
 
+  onModalCategoryChange(): void {
+    const categoryId = this.normalizeId(this.itemModalForm.get('categoryId')?.value);
+    const category = this.purchaseCategories.find((c) => this.sameId(c.id, categoryId));
+    const categoryName = category?.name || '';
+
+    this.itemModalForm.patchValue({
+      categoryName,
+      materialId: '',
+      productName: '',
+      qty: null,
+      rate: null,
+      amount: 0,
+    }, { emitEvent: false });
+    this.applyCategoryDefaults(categoryName);
+  }
+
   onModalMaterialChange(): void {
     const materialId = this.itemModalForm.get('materialId')?.value;
-    const material = this.materials.find((m) => m._id === materialId);
+    const material = this.materials.find((m) => this.sameId(m._id, materialId));
     if (material) {
-      this.itemModalForm.get('productName')?.setValue(material.name);
-      if (material.companyRate != null && material.companyRate !== '') {
-        this.itemModalForm.get('rate')?.setValue(Number(material.companyRate) || 0);
-      }
+      this.itemModalForm.patchValue({
+        productName: material.name,
+        rate: this.getDefaultRateForMaterial(material),
+      }, { emitEvent: false });
+      this.applyCategoryDefaults(material.categoryName);
     }
     this.recalcModalAmount();
   }
@@ -237,6 +412,11 @@ export class AddPurchaseBillComponent implements OnInit {
   }
 
   saveItem(): void {
+    if (!this.billForm.get('brandId')?.value) {
+      alert('Please select a company first.');
+      return;
+    }
+
     if (this.itemModalForm.invalid) {
       this.itemModalForm.markAllAsTouched();
       return;
@@ -248,6 +428,8 @@ export class AddPurchaseBillComponent implements OnInit {
     const itemData = {
       materialId: raw.materialId,
       productName: raw.productName,
+      categoryId: raw.categoryId,
+      categoryName: raw.categoryName,
       qty,
       rate,
       unit: raw.unit || 'Pcs.',
@@ -299,7 +481,7 @@ export class AddPurchaseBillComponent implements OnInit {
     const name = item.get('productName')?.value;
     if (name) return name;
     const materialId = item.get('materialId')?.value;
-    const material = this.materials.find((m) => m._id === materialId);
+    const material = this.materials.find((m) => this.sameId(m._id, materialId));
     return material ? this.getMaterialLabel(material) : '-';
   }
 

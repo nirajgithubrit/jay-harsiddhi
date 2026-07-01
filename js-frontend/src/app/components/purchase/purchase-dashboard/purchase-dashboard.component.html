@@ -102,8 +102,8 @@
               No records found for selected filters.
             </td>
           </tr>
-          <tr *ngFor="let row of statement.rows" class="hover:bg-blue-50 transition">
-            <td class="px-4 py-3 text-sm text-gray-700">{{ formatDate(row.date) }}</td>
+          <tr *ngFor="let row of statement.rows" class="hover:bg-blue-50 transition" [class.bg-amber-50]="row.type === 'opening'">
+            <td class="px-4 py-3 text-sm text-gray-700">{{ formatDate(row) }}</td>
             <td class="px-4 py-3 text-sm text-gray-700">{{ row.docNo }}</td>
             <td class="px-4 py-3 text-sm text-gray-700">{{ row.accountName }}</td>
             <td class="px-4 py-3 text-sm text-right text-gray-700">{{ formatAmount(row.debitAmount) }}</td>

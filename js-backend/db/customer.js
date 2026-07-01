@@ -85,6 +85,8 @@ const customerSchema = new mongoose.Schema(
     material: { type: MaterialSchema, default: {} },
     other: { type: [OtherSchema], default: [] },
     comments: { type: [String], default: [] },
+    profileBrandId: String,
+    profileBrandName: String,
   },
   { timestamps: true },
 );

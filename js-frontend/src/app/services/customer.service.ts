@@ -55,6 +55,10 @@ export class CustomerService {
     return this.http.get(environment.apiUrl + '/customer/material')
   }
 
+  getBrands() {
+    return this.http.get<any[]>(environment.apiUrl + '/purchase/brands')
+  }
+
   getAllItem(routeName: string) {
     return this.http.get(environment.apiUrl + '/customer/' + routeName)
   }
@@ -75,13 +79,24 @@ export class CustomerService {
     return this.http.post(environment.apiUrl + '/customer/' + id + '/add-comment', data)
   }
 
+  saveInvoiceProfileBrand(id: string, data: { profileBrandId: string; profileBrandName: string; amount: number }) {
+    return this.http.post(environment.apiUrl + '/customer/' + id + '/save-invoice-brand', data)
+  }
+
   //invoice 
 
-  async getInvoiceDetails(materialSummary: any, materialDetails: any, otherDetail?: any[]): Promise<any> {
+  async getInvoiceDetails(
+    materialSummary: any,
+    materialDetails: any,
+    otherDetail?: any[],
+    profileBrandId?: string,
+    profileBrandName?: string,
+  ): Promise<any> {
     return new Promise((resolve, reject) => {
       const profileAmount = this.calculateProfilePattiAmount(
         materialSummary,
-        materialDetails
+        materialDetails,
+        profileBrandId,
       );
 
       const connectorAmount = materialSummary.connectors * 80;
@@ -111,7 +126,8 @@ export class CustomerService {
       let invoiceItems = [];
 
       if (profileAmount.grandTotal > 0) {
-        invoiceItems.push({ name: 'Blandox Finish Profile', amount: profileAmount.grandTotal })
+        const brandLabel = profileBrandName?.trim() || 'Profile';
+        invoiceItems.push({ name: `${brandLabel} Finish Profile`, amount: profileAmount.grandTotal })
       }
 
       if (connectorAmount > 0) {
@@ -173,7 +189,7 @@ export class CustomerService {
     })
   }
 
-  private calculateProfilePattiAmount(summary: any, products: any) {
+  private calculateProfilePattiAmount(summary: any, products: any, profileBrandId?: string) {
     const result: any = {};
     let grandTotal = 0;
 
@@ -182,7 +198,9 @@ export class CustomerService {
         const values = summary.profilePatti[profileName];
 
         const product = products.find(
-          (p: any) => p.name.trim() === profileName.trim()
+          (p: any) =>
+            p.name.trim() === profileName.trim() &&
+            this.matchesBrand(p.brandId, profileBrandId),
         );
 
         if (!product) continue;
@@ -203,6 +221,12 @@ export class CustomerService {
       }
     }
     return { result, grandTotal };
+  }
+
+  private matchesBrand(materialBrandId: any, selectedBrandId?: string): boolean {
+    if (!selectedBrandId) return true;
+    const materialBrand = materialBrandId?._id || materialBrandId;
+    return materialBrand === selectedBrandId;
   }
 
   private calculateGlassAmount(summary: any, products: any) {

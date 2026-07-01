@@ -74,8 +74,10 @@ export class PurchaseDashboardComponent implements OnInit {
     return this.brands.find((b) => b._id === this.selectedBrandId)?.name || '';
   }
 
-  formatDate(date: string): string {
-    return this.purchaseService.formatDateDDMMYYYY(date);
+  formatDate(row: { date?: string; dateLabel?: string }): string {
+    if (row.dateLabel) return row.dateLabel;
+    if (!row.date) return '';
+    return this.purchaseService.formatDateDDMMYYYY(row.date);
   }
 
   formatAmount(amount: number | null): string {

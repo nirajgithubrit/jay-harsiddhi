@@ -10,6 +10,7 @@ const {
   updateCustomer,
   addOtherDetails,
   addComments,
+  saveInvoiceProfileBrand,
 } = require("../handlers/customer");
 const { getCategories } = require("../handlers/category-handler");
 const { getMaterials } = require("../handlers/material-handler");
@@ -92,6 +93,13 @@ router.post("/:id/add-comment", async (req, res) => {
   const id = req.params["id"];
   const model = req.body;
   const result = await addComments(id, model);
+  res.send(result);
+});
+
+router.post("/:id/save-invoice-brand", async (req, res) => {
+  const id = req.params["id"];
+  const model = req.body;
+  const result = await saveInvoiceProfileBrand(id, model);
   res.send(result);
 });
 

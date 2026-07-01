@@ -21,7 +21,8 @@ router.get("/brands", async (req, res) => {
 });
 
 router.get("/materials", async (req, res) => {
-  const result = await getMaterials();
+  const brandId = req.query.brandId || undefined;
+  const result = await getMaterials(brandId);
   res.send(result);
 });
 

@@ -13,6 +13,20 @@
         View Invoice
       </h2>
 
+      <!-- Profile company filter -->
+      <div *ngIf="profileBrands.length > 0" class="flex flex-col sm:flex-row sm:items-center gap-2">
+        <label class="text-sm font-medium text-slate-700 whitespace-nowrap">Profile Company</label>
+        <select
+          [(ngModel)]="selectedBrandId"
+          (ngModelChange)="onBrandChange()"
+          class="w-full sm:w-48 px-3 py-2 text-sm rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option *ngFor="let brand of profileBrands" [value]="brand._id">
+            {{ brand.name }}
+          </option>
+        </select>
+      </div>
+
       <!-- Actions -->
       <div class="flex items-center gap-2">
         <!-- Print -->

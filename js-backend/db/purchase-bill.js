@@ -3,6 +3,8 @@ const mongoose = require("mongoose");
 const lineItemSchema = new mongoose.Schema({
   materialId: { type: mongoose.Schema.Types.ObjectId, ref: "materials" },
   productName: String,
+  categoryId: { type: mongoose.Schema.Types.ObjectId, ref: "categories" },
+  categoryName: String,
   qty: Number,
   rate: Number,
   unit: String,

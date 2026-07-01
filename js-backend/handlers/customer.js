@@ -82,6 +82,15 @@ async function addComments(id, model) {
   return customer.toObject({ flattenMaps: true });
 }
 
+async function saveInvoiceProfileBrand(id, model) {
+  let customer = await Customer.findById(id);
+  customer.profileBrandId = model.profileBrandId;
+  customer.profileBrandName = model.profileBrandName;
+  customer.totalAmount = model.amount;
+  await customer.save();
+  return customer.toObject({ flattenMaps: true });
+}
+
 module.exports = {
   addCustomer,
   getAllCustomer,
@@ -93,4 +102,5 @@ module.exports = {
   addOrderDetail,
   addOtherDetails,
   addComments,
+  saveInvoiceProfileBrand,
 };

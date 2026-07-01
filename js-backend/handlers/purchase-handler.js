@@ -8,20 +8,64 @@ const {
   getFinancialYear,
   getInvoicePrefix,
   getFyDateRange,
+  getPreviousFinancialYear,
 } = require("../utils/financial-year");
 
 async function getNextSequence(financialYear, type) {
+  await syncSequence(financialYear);
   const field = type === "invoice" ? "lastInvoiceSeq" : "lastCreditSeq";
   const seq = await PurchaseSequence.findOneAndUpdate(
     { financialYear },
     { $inc: { [field]: 1 } },
-    { new: true, upsert: true },
+    { new: true, upsert: true, setDefaultsOnInsert: { financialYear } },
   );
   return seq[field];
 }
 
+async function getMaxCreditSeqFromDb(financialYear) {
+  const credits = await PurchaseCredit.find({ financialYear }).select("docNumber");
+  let max = 0;
+  for (const credit of credits) {
+    const match = String(credit.docNumber || "").match(/^CR(\d+)$/i);
+    if (match) {
+      max = Math.max(max, parseInt(match[1], 10));
+    }
+  }
+  return max;
+}
+
+async function getMaxInvoiceSeqFromDb(financialYear) {
+  const prefix = getInvoicePrefix(financialYear);
+  const bills = await PurchaseBill.find({ financialYear }).select("invoiceNumber");
+  let max = 0;
+  for (const bill of bills) {
+    const invoiceNumber = String(bill.invoiceNumber || "");
+    if (!invoiceNumber.startsWith(prefix)) continue;
+    const suffix = invoiceNumber.slice(prefix.length);
+    const num = parseInt(suffix, 10);
+    if (!isNaN(num)) {
+      max = Math.max(max, num);
+    }
+  }
+  return max;
+}
+
+async function syncSequence(financialYear) {
+  const [maxCredit, maxInvoice] = await Promise.all([
+    getMaxCreditSeqFromDb(financialYear),
+    getMaxInvoiceSeqFromDb(financialYear),
+  ]);
+
+  await PurchaseSequence.findOneAndUpdate(
+    { financialYear },
+    { $max: { lastCreditSeq: maxCredit, lastInvoiceSeq: maxInvoice } },
+    { upsert: true, setDefaultsOnInsert: { financialYear } },
+  );
+}
+
 async function previewNextInvoiceNumber(date) {
   const financialYear = getFinancialYear(date);
+  await syncSequence(financialYear);
   const prefix = getInvoicePrefix(financialYear);
   const seq = await PurchaseSequence.findOne({ financialYear });
   const nextSeq = (seq?.lastInvoiceSeq || 0) + 1;
@@ -30,6 +74,7 @@ async function previewNextInvoiceNumber(date) {
 
 async function previewNextCreditDoc(date) {
   const financialYear = getFinancialYear(date);
+  await syncSequence(financialYear);
   const seq = await PurchaseSequence.findOne({ financialYear });
   const nextSeq = (seq?.lastCreditSeq || 0) + 1;
   return { docNumber: `CR${String(nextSeq).padStart(3, "0")}`, financialYear };
@@ -40,18 +85,32 @@ async function getBrands() {
   return brands.map((b) => b.toObject());
 }
 
-async function getMaterials() {
-  const profileCategory = await Category.findOne({ name: "Profile" });
-  if (!profileCategory) {
+async function getMaterials(brandId) {
+  const categories = await Category.find({ name: { $in: ["Profile", "Glass"] } });
+  if (!categories.length) {
     return [];
   }
 
-  const materials = await Material.find({ categoryId: profileCategory._id }).sort({ name: 1 });
+  const categoryMap = Object.fromEntries(
+    categories.map((c) => [c._id.toString(), c.name]),
+  );
+  const categoryIds = categories.map((c) => c._id);
+
+  const query = { categoryId: { $in: categoryIds } };
+  if (brandId) {
+    query.brandId = brandId;
+  }
+
+  const materials = await Material.find(query).sort({ name: 1 });
   return materials.map((m) => ({
     _id: m._id,
     name: m.name,
     productCode: m.productCode || "",
+    brandId: m.brandId,
+    categoryId: m.categoryId,
+    categoryName: categoryMap[m.categoryId?.toString()] || "",
     companyRate: m.companyRate ?? 0,
+    pattiPrice: m.pattiPrice ?? 0,
   }));
 }
 
@@ -90,6 +149,63 @@ async function addCredit(model, salesPersonId) {
   await credit.save();
   const saved = await PurchaseCredit.findById(credit._id).populate("brandId", "name");
   return saved.toObject();
+}
+
+async function getOpeningBalanceRows(salesPersonId, financialYear, brandId) {
+  const priorYear = getPreviousFinancialYear(financialYear);
+  const { from, to } = getFyDateRange(priorYear);
+
+  const billQuery = { salesPersonId, date: { $gte: from, $lte: to } };
+  const creditQuery = { salesPersonId, date: { $gte: from, $lte: to } };
+
+  if (brandId) {
+    billQuery.brandId = brandId;
+    creditQuery.brandId = brandId;
+  }
+
+  const [bills, credits] = await Promise.all([
+    PurchaseBill.find(billQuery).populate("brandId", "name"),
+    PurchaseCredit.find(creditQuery).populate("brandId", "name"),
+  ]);
+
+  const byBrand = new Map();
+
+  const ensureBrand = (brand) => {
+    const id = brand?._id?.toString() || brand?.toString() || "unknown";
+    const name = brand?.name || "Unknown";
+    if (!byBrand.has(id)) {
+      byBrand.set(id, { accountName: name, debit: 0, credit: 0 });
+    }
+    return byBrand.get(id);
+  };
+
+  for (const bill of bills) {
+    const entry = ensureBrand(bill.brandId);
+    entry.debit += bill.grandTotal || 0;
+  }
+
+  for (const credit of credits) {
+    const entry = ensureBrand(credit.brandId);
+    entry.credit += credit.payAmount || 0;
+  }
+
+  const rows = [];
+  for (const [, data] of byBrand) {
+    const closing = data.debit - data.credit;
+    if (closing === 0) continue;
+
+    rows.push({
+      type: "opening",
+      dateLabel: priorYear,
+      docNo: "-",
+      accountName: data.accountName,
+      debitAmount: closing > 0 ? closing : null,
+      creditAmount: closing < 0 ? Math.abs(closing) : null,
+    });
+  }
+
+  rows.sort((a, b) => a.accountName.localeCompare(b.accountName));
+  return rows;
 }
 
 async function getStatement(salesPersonId, filters = {}) {
@@ -151,15 +267,23 @@ async function getStatement(salesPersonId, filters = {}) {
 
   rows.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  const totalDebit = rows.reduce((sum, r) => sum + (r.debitAmount || 0), 0);
-  const totalCredit = rows.reduce((sum, r) => sum + (r.creditAmount || 0), 0);
+  let openingRows = [];
+  if (financialYear && !reference) {
+    openingRows = await getOpeningBalanceRows(salesPersonId, financialYear, brandId);
+  }
+
+  const allRows = [...openingRows, ...rows];
+
+  const totalDebit = allRows.reduce((sum, r) => sum + (r.debitAmount || 0), 0);
+  const totalCredit = allRows.reduce((sum, r) => sum + (r.creditAmount || 0), 0);
 
   return {
-    rows,
+    rows: allRows,
     totalDebit,
     totalCredit,
     closingBalance: totalDebit - totalCredit,
     financialYear: financialYear || null,
+    priorFinancialYear: financialYear ? getPreviousFinancialYear(financialYear) : null,
   };
 }
 
