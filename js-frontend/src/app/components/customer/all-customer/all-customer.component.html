@@ -86,7 +86,17 @@
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-blue-100">
+          <tr *ngIf="filteredCustomers.length === 0">
+            <td colspan="9" class="px-4 py-12 text-center text-gray-500">
+              <p class="text-base font-medium text-gray-600">
+                {{ customers.length === 0 ? 'No customers yet.' : 'No customers found.' }}
+              </p>
+              <p class="text-sm mt-1 text-gray-400">
+                {{ customers.length === 0 ? 'Click + Add Customer to create your first customer.' : 'Try a different search term.' }}
+              </p>
+            </td>
+          </tr>
           <tr
             *ngFor="let customer of filteredCustomers; let i = index"
             class="hover:bg-blue-50 transition cursor-pointer"

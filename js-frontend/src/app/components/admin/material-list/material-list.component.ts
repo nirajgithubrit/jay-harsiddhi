@@ -41,7 +41,13 @@ export class MaterialListComponent implements OnInit {
     this.router.navigate(['/admin/material/edit/', material._id]);
   }
 
-  deleteMaterial(id: number) { }
+  deleteMaterial(id: string) {
+    this.adminService.deleteItem('material', id).subscribe((res) => {
+      if (res) {
+        this.materials = this.materials.filter((material: any) => material._id != id)
+      }
+    })
+   }
 
   async getItems(routeName: string): Promise<any> {
     return new Promise((resolve, reject) => {

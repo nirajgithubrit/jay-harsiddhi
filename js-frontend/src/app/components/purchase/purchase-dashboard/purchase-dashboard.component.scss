@@ -1,0 +1,15 @@
+.purchase-dashboard-main {
+  @media (max-width: 767px) {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+.ledger-table-wrap {
+  max-height: calc(100vh - 300px);
+
+  @media (min-width: 768px) {
+    max-height: none;
+    height: 100%;
+  }
+}

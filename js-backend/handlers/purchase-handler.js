@@ -86,7 +86,8 @@ async function getBrands() {
 }
 
 async function getMaterials(brandId) {
-  const categories = await Category.find({ name: { $in: ["Profile", "Glass"] } });
+  const allowedCategories = ["Profile", "Glass", "Hardware"];
+  const categories = await Category.find({ name: { $in: allowedCategories } });
   if (!categories.length) {
     return [];
   }

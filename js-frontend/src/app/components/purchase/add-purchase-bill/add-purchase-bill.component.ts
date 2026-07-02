@@ -14,6 +14,9 @@ import { PurchaseService } from '../../../services/purchase.service';
 
 const PROFILE_CATEGORY = 'Profile';
 const GLASS_CATEGORY = 'Glass';
+const HARDWARE_CATEGORY = 'Hardware';
+
+const PURCHASE_CATEGORY_ORDER = [PROFILE_CATEGORY, GLASS_CATEGORY, HARDWARE_CATEGORY];
 
 @Component({
   selector: 'app-add-purchase-bill',
@@ -124,6 +127,10 @@ export class AddPurchaseBillComponent implements OnInit {
     return categoryName === PROFILE_CATEGORY;
   }
 
+  isHardwareCategory(categoryName?: string): boolean {
+    return categoryName === HARDWARE_CATEGORY;
+  }
+
   normalizeId(id: any): string {
     if (id == null || id === '') return '';
     return String(id);
@@ -188,10 +195,13 @@ export class AddPurchaseBillComponent implements OnInit {
         seen.set(id, m.categoryName);
       }
     }
-    const order = [PROFILE_CATEGORY, GLASS_CATEGORY];
     this.purchaseCategories = Array.from(seen.entries())
       .map(([id, name]) => ({ id, name }))
-      .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+      .sort((a, b) => {
+        const ai = PURCHASE_CATEGORY_ORDER.indexOf(a.name);
+        const bi = PURCHASE_CATEGORY_ORDER.indexOf(b.name);
+        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+      });
   }
 
   onBillCompanyChange(): void {
@@ -316,12 +326,13 @@ export class AddPurchaseBillComponent implements OnInit {
   }
 
   getDefaultRateForMaterial(material: any): number {
+    const companyRate = Number(material.companyRate) || 0;
     if (this.isGlassCategory(material.categoryName)) {
-      const companyRate = Number(material.companyRate) || 0;
       if (companyRate > 0) return companyRate;
       return Number(material.pattiPrice) || 0;
     }
-    return Number(material.companyRate) || 0;
+    if (companyRate > 0) return companyRate;
+    return Number(material.pattiPrice) || 0;
   }
 
   resetItemForm(): void {
@@ -342,6 +353,7 @@ export class AddPurchaseBillComponent implements OnInit {
     this.isEditItem = edit;
     this.editItemIndex = index;
     this.showItemModal = true;
+    this.buildPurchaseCategories();
 
     if (edit && index !== undefined) {
       const item = this.lineItems.at(index).getRawValue();
